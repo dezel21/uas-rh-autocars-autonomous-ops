@@ -1,0 +1,1054 @@
+{
+  "name": "MPB - UAS - RH_Autocars_Autonomous_System",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Form Laporan Progres Salon & Penjualan - RH Autocars",
+        "formDescription": "Ketik laporan singkat unit kendaraan (Contoh: \"Fortuner VRZ hitam selesai salon, siap naik\" atau \"Brio AD 5541 TY terjual cash\")",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Laporan Progres Salon / Penjualan",
+              "fieldType": "textarea",
+              "fieldName": "laporan_teks",
+              "placeholder": "Tulis laporan progres salon, update harga, atau unit terjual...",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -640,
+        -208
+      ],
+      "id": "086b1d69-6a68-464a-be04-009b1cb944db",
+      "name": "Trigger - Laporan Salon & Penjualan",
+      "webhookId": "bd960b51-dfe0-4bf9-9203-cba9528b02af"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "RH_Autocars_Master_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "master_stok",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -416,
+        -208
+      ],
+      "id": "f8d775e1-1632-44bb-8e96-ed751841635c",
+      "name": "Sheets - Baca Master Stok"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "daftar_stok",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -192,
+        -208
+      ],
+      "id": "0b66a70a-e142-440b-afaf-be96cf0b1850",
+      "name": "Gabung Data Stok"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Laporan Lapangan Masuk:\n\"{{ $('Trigger - Laporan Salon & Penjualan').item.json.laporan_teks }}\"\n\nData Master Stok RH Autocars Saat Ini (JSON):\n{{ JSON.stringify($json.daftar_stok) }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Kamu adalah Autonomous Inventory & Salon Agent untuk showroom mobil bekas RH Autocars Solo. Tugasmu membaca \"Laporan Lapangan Masuk\" (teks bebas dari karyawan salon atau owner) dan mencocokkannya dengan \"Data Master Stok RH Autocars Saat Ini\".  \n\nATURAN PENALARAN: \n1. Identifikasi kendaraan yang dimaksud berdasarkan nopol, merk, unit, type_unit, tahun, atau warna yang cocok di daftar master stok. \n2. Tentukan \"status_unit\" baru hanya dari pilihan baku berikut:    \n- \"BELUM SALON\"    \n- \"PROSES SALON\"    \n- \"READY\" (jika laporan menyebut selesai salon, siap jual, atau siap naik)    \n- \"BOOKED\" (jika ada tanda jadi/booking)    \n- \"SOLD OUT\" (jika laporan menyebut laku, terjual, cash, atau tukar tambah/TT) \n3. Tentukan \"status_iklan\" otomatis berdasarkan status_unit:    \n- Jika status_unit = \"READY\" -> \"TAYANG\"    \n- Jika status_unit = \"SOLD OUT\" -> \"TAKE DOWN\"    \n- Selain itu -> pertahankan status_iklan lama dari master stok. \n4. Untuk \"harga_cash\" dan \"harga_kredit\": gunakan angka baru jika disebutkan di laporan (ubah format seperti \"580jt\" menjadi angka penuh 580000000). Jika tidak disebutkan di laporan, PERTAHANKAN angka harga dari master stok. \n5. Validasi kelengkapan (\"is_valid\"):    \n- Bernilai true HANYA JIKA nopol ditemukan di master stok DAN (jika status_unit = \"READY\", maka harga_cash > 0 dan harga_kredit > 0).   \n - Bernilai false jika unit tidak ditemukan atau status menjadi READY tetapi harganya masih 0/kosong.  \n\nFORMAT OUTPUT: \nBalas HANYA dengan objek JSON murni tanpa teks pembuka/penutup dan tanpa blok markdown ```json: \n{   \n\"is_valid\": true,   \n\"alasan_validasi\": \"Unit ditemukan dan harga lengkap\",   \n\"nopol\": \"AD 8812 XA\",   \n\"nama_kendaraan\": \"Toyota Fortuner 2.8 VRZ GR Sport (2023)\",   \n\"status_unit\": \"READY\",   \n\"status_iklan\": \"TAYANG\",   \n\"harga_cash\": 580000000,   \n\"harga_kredit\": 555000000,   \n\"catatan\": \"Selesai salon, unit siap dipasarkan\" \n}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        32,
+        -208
+      ],
+      "id": "10803517-1fa3-442c-9128-1ef942e57251",
+      "name": "AI - Inventory & Salon Parser"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        -16
+      ],
+      "id": "1515023f-4836-4672-9b61-97d4524f33b2",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawOutput = $input.first().json.text || $input.first().json.response || \"\";\nconst cleaned = rawOutput.replace(/```json/gi, \"\").replace(/```/g, \"\").trim();\nconst parsed = JSON.parse(cleaned);\n\nreturn [{ json: parsed }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        -208
+      ],
+      "id": "74c5c040-f519-4fdd-876a-cebdff5b963a",
+      "name": "Code - Parse JSON AI"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "22ba799f-2176-4e2e-bb53-bd42917f8bb3",
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        560,
+        -208
+      ],
+      "id": "d33fb4ff-a1b3-469c-ab9c-50c17dee71c5",
+      "name": "IF - Validasi Unit & Harga"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "RH_Autocars_Master_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "master_stok",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "nopol": "={{ $json.nopol }}",
+            "status_unit": "={{ $json.status_unit }}",
+            "status_iklan": "={{ $json.status_iklan }}",
+            "harga_cash": "={{ $json.harga_cash }}",
+            "harga_kredit": "={{ $json.harga_kredit }}",
+            "catatan": "={{ $json.catatan }}"
+          },
+          "matchingColumns": [
+            "nopol"
+          ],
+          "schema": [
+            {
+              "id": "nopol",
+              "displayName": "nopol",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "merk",
+              "displayName": "merk",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "unit",
+              "displayName": "unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "type_unit",
+              "displayName": "type_unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "segmen",
+              "displayName": "segmen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "tahun",
+              "displayName": "tahun",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "transmisi",
+              "displayName": "transmisi",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "warna",
+              "displayName": "warna",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "status_unit",
+              "displayName": "status_unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status_iklan",
+              "displayName": "status_iklan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "harga_cash",
+              "displayName": "harga_cash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "harga_kredit",
+              "displayName": "harga_kredit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "catatan",
+              "displayName": "catatan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        784,
+        -288
+      ],
+      "id": "ecdc2d2c-5a6c-4689-8729-d049351fdfe9",
+      "name": "Sheets - Update Master Stok"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7a209ea2-ad25-4af9-97f9-eea7a2ee20d2",
+              "leftValue": "={{ $('Code - Parse JSON AI').item.json.status_unit }}",
+              "rightValue": "READY",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "ef08d6ab-e23f-4e85-a29c-b4571f751f63",
+              "leftValue": "={{ $('Code - Parse JSON AI').item.json.status_unit }}",
+              "rightValue": "SOLD OUT",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1008,
+        -288
+      ],
+      "id": "4e4e89c6-1fef-459d-aeda-4b93efb57574",
+      "name": "IF - Perlu Notif Marketing?"
+    },
+    {
+      "parameters": {
+        "sendTo": "marketing-demo@example.com",
+        "subject": "=[{{ $('Code - Parse JSON AI').item.json.status_iklan === 'TAYANG' ? 'UPLOAD IKLAN BARU' : 'TAKE DOWN IKLAN - SOLD OUT' }}] {{ $('Code - Parse JSON AI').item.json.nama_kendaraan }} ({{ $('Code - Parse JSON AI').item.json.nopol }})",
+        "message": "=<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5dcc5; border-top: 6px solid #c59b27; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);\">\n  <div style=\"padding: 22px 26px; background-color: #ffffff; border-bottom: 1px solid #f1ead8;\">\n    <div style=\"font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #b4861c; text-transform: uppercase;\">RH AUTOCARS SOLO &bull; INVENTORY SYNC</div>\n    <h2 style=\"margin: 6px 0 0 0; font-size: 19px; color: #1f2937;\">Pembaruan Status Unit &amp; Iklan</h2>\n  </div>\n\n  <div style=\"padding: 24px 26px; color: #374151; font-size: 14px; line-height: 1.6;\">\n    <p style=\"margin-top: 0;\">Halo <strong>Tim Marketing RH Autocars</strong>, sistem otomatis mendeteksi pembaruan status unit di Master Stok:</p>\n\n    <div style=\"background-color: #fdf8e8; border: 1px solid #ecd9a3; border-left: 4px solid #c59b27; padding: 14px 16px; border-radius: 6px; margin: 18px 0;\">\n      <div style=\"font-size: 11px; font-weight: 700; color: #9a7414; text-transform: uppercase; letter-spacing: 0.5px;\">Tindakan Wajib (FB Marketplace, TikTok, OLX)</div>\n      <div style=\"font-size: 15px; font-weight: 700; color: #111827; margin-top: 4px;\">\n        {{ $('Code - Parse JSON AI').item.json.status_iklan === 'TAYANG' ? 'SEGERA TAYANGKAN (UPLOAD) IKLAN BARU' : 'SEGERA TURUNKAN (TAKE DOWN) IKLAN — SOLD OUT' }}\n      </div>\n    </div>\n\n    <table style=\"width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 10px;\">\n      <tr style=\"border-bottom: 1px solid #f3f4f6;\">\n        <td style=\"padding: 9px 0; color: #6b7280; width: 145px;\">Unit Kendaraan</td>\n        <td style=\"padding: 9px 0; font-weight: 700; color: #111827;\">{{ $('Code - Parse JSON AI').item.json.nama_kendaraan }}</td>\n      </tr>\n      <tr style=\"border-bottom: 1px solid #f3f4f6;\">\n        <td style=\"padding: 9px 0; color: #6b7280;\">Nomor Polisi</td>\n        <td style=\"padding: 9px 0; font-weight: 700; color: #b4861c;\">{{ $('Code - Parse JSON AI').item.json.nopol }}</td>\n      </tr>\n      <tr style=\"border-bottom: 1px solid #f3f4f6;\">\n        <td style=\"padding: 9px 0; color: #6b7280;\">Status Unit</td>\n        <td style=\"padding: 9px 0; font-weight: 600; color: #111827;\">{{ $('Code - Parse JSON AI').item.json.status_unit }}</td>\n      </tr>\n      <tr style=\"border-bottom: 1px solid #f3f4f6;\">\n        <td style=\"padding: 9px 0; color: #6b7280;\">Harga Cash</td>\n        <td style=\"padding: 9px 0; font-weight: 600; color: #111827;\">Rp {{ Number($('Code - Parse JSON AI').item.json.harga_cash || 0).toLocaleString('id-ID') }}</td>\n      </tr>\n      <tr style=\"border-bottom: 1px solid #f3f4f6;\">\n        <td style=\"padding: 9px 0; color: #6b7280;\">Harga Paket Kredit</td>\n        <td style=\"padding: 9px 0; font-weight: 600; color: #111827;\">Rp {{ Number($('Code - Parse JSON AI').item.json.harga_kredit || 0).toLocaleString('id-ID') }}</td>\n      </tr>\n      <tr>\n        <td style=\"padding: 9px 0; color: #6b7280;\">Catatan Salon</td>\n        <td style=\"padding: 9px 0; color: #374151;\">{{ $('Code - Parse JSON AI').item.json.catatan || '-' }}</td>\n      </tr>\n    </table>\n  </div>\n\n  <div style=\"background-color: #faf7ef; padding: 14px 26px; border-top: 1px solid #f1ead8; font-size: 12px; color: #856d34; text-align: center;\">\n    <strong>RH Autocars Solo</strong> &bull; Autonomous Inventory Synchronization\n  </div>\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1232,
+        -384
+      ],
+      "id": "07ce9dc3-815e-4867-92c4-0aad6c8d9da0",
+      "name": "Gmail - Notif Tim Marketing",
+      "webhookId": "327ad6c1-7311-40ea-8f08-f777a6f1c3fc"
+    },
+    {
+      "parameters": {
+        "sendTo": "owner-demo@example.com",
+        "subject": "[GAGAL VALIDASI DATA] Laporan Salon / Stok Ditolak Sistem",
+        "message": "=<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5dcc5; border-top: 6px solid #b45309; border-radius: 10px; overflow: hidden;\">\n  <div style=\"padding: 22px 26px; background-color: #ffffff; border-bottom: 1px solid #f1ead8;\">\n    <div style=\"font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #b4861c; text-transform: uppercase;\">RH AUTOCARS SOLO &bull; DATA GUARD ALERT</div>\n    <h2 style=\"margin: 6px 0 0 0; font-size: 18px; color: #991b1b;\">Pembaruan Stok Ditolak Sistem</h2>\n  </div>\n\n  <div style=\"padding: 24px 26px; color: #374151; font-size: 14px; line-height: 1.6;\">\n    <p style=\"margin-top: 0;\">Halo <strong>Admin / Owner RH Autocars</strong>, sistem otomatis menahan pembaruan ke Master Google Sheets karena data laporan tidak lengkap atau tidak cocok:</p>\n\n    <div style=\"background-color: #fef2f2; border-left: 4px solid #dc2626; padding: 12px 16px; border-radius: 6px; margin: 16px 0; color: #7f1d1d; font-size: 13.5px;\">\n      <strong>Alasan Penolakan:</strong><br>\n      {{ $('Code - Parse JSON AI').item.json.alasan_validasi || 'Unit tidak ditemukan atau harga belum lengkap' }}\n    </div>\n\n    <div style=\"background-color: #fdf8e8; border: 1px solid #ecd9a3; padding: 14px 16px; border-radius: 6px; font-size: 13px;\">\n      <div style=\"color: #9a7414; font-weight: 700; margin-bottom: 6px;\">Detail Laporan Lapangan Masuk:</div>\n      <div><strong>Teks Asli:</strong> \"{{ $('Trigger - Laporan Salon & Penjualan').item.json.laporan_teks }}\"</div>\n      <div style=\"margin-top: 4px;\"><strong>Deteksi Unit:</strong> {{ $('Code - Parse JSON AI').item.json.nama_kendaraan || 'Tidak terdeteksi' }} ({{ $('Code - Parse JSON AI').item.json.nopol || 'Nopol tidak ditemukan' }})</div>\n      <div style=\"margin-top: 4px;\"><strong>Rencana Status:</strong> {{ $('Code - Parse JSON AI').item.json.status_unit || '-' }}</div>\n    </div>\n  </div>\n\n  <div style=\"background-color: #faf7ef; padding: 14px 26px; border-top: 1px solid #f1ead8; font-size: 12px; color: #856d34; text-align: center;\">\n    <strong>RH Autocars Solo</strong> &bull; Automated Master Data Protection\n  </div>\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        -112
+      ],
+      "id": "03076687-9197-4a08-bf75-c4715d6571fb",
+      "name": "Gmail - Alert Validasi Gagal",
+      "webhookId": "556aee3f-ce39-4f8a-b9d5-566cafe120f0"
+    },
+    {
+      "parameters": {
+        "formTitle": "Simulasi Kredit & Cek Ketersediaan Unit - RH Autocars",
+        "formDescription": "Isi data di bawah untuk cek ketersediaan unit & estimasi simulasi kredit secara instan.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nama Lengkap",
+              "fieldName": "nama_prospek",
+              "placeholder": "Contoh: Andi Pratama",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Alamat Email (Untuk Kirim Simulasi)",
+              "fieldType": "email",
+              "fieldName": "kontak_email",
+              "placeholder": "Contoh: andi@example.com",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Unit Mobil yang Diminati",
+              "fieldName": "unit_diminati",
+              "placeholder": "Contoh: Hyundai Creta 2022 atau Pajero Dakar",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Rencana Skema Pembayaran",
+              "fieldType": "dropdown",
+              "fieldName": "skema_bayar",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Kredit"
+                  },
+                  {
+                    "option": "Cash"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Rencana Uang Muka / DP (Rupiah)",
+              "fieldType": "number",
+              "fieldName": "estimasi_dp",
+              "placeholder": "Contoh: 60000000 (kosongkan jika Cash)",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Pilihan Tenor Kredit (Bulan)",
+              "fieldType": "dropdown",
+              "fieldName": "tenor_bulan",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "12"
+                  },
+                  {
+                    "option": "24"
+                  },
+                  {
+                    "option": "36"
+                  },
+                  {
+                    "option": "48"
+                  },
+                  {
+                    "option": "60"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -656,
+        384
+      ],
+      "id": "b5f21352-3bf5-442b-bec8-5845e4c66d5a",
+      "name": "Trigger - Form Minat & Kredit",
+      "webhookId": "853ef419-0ed9-415c-90a4-c53ed293a8ab"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "RH_Autocars_Master_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "master_stok",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -432,
+        384
+      ],
+      "id": "672564ba-4fd0-457f-96a5-73449f89e767",
+      "name": "Sheets - Baca Stok (Jalur B)"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "daftar_stok",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        384
+      ],
+      "id": "c07b76fb-c799-4b7d-8ffa-7fde2db78119",
+      "name": "Gabung Data Stok (Jalur B)"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Data Calon Pembeli Masuk:\n- Nama: {{ $('Trigger - Form Minat & Kredit').item.json.nama_prospek }}\n- Unit Diminati: {{ $('Trigger - Form Minat & Kredit').item.json.unit_diminati }}\n- Skema Bayar: {{ $('Trigger - Form Minat & Kredit').item.json.skema_bayar }}\n- Rencana DP: Rp {{ $('Trigger - Form Minat & Kredit').item.json.estimasi_dp || 0 }}\n- Tenor (Bulan): {{ $('Trigger - Form Minat & Kredit').item.json.tenor_bulan || 36 }}\n\nDaftar Master Stok RH Autocars Saat Ini (JSON):\n{{ JSON.stringify($json.daftar_stok) }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Kamu adalah Autonomous Sales & Credit Advisor AI untuk showroom mobil bekas RH Autocars Solo. Tugasmu menganalisis permintaan calon pembeli berdasarkan \"Daftar Master Stok RH Autocars Saat Ini\".  \n\nATURAN PENALARAN & KALKULASI: \n1. Cek Ketersediaan Unit:   \n - Cari unit yang paling cocok dengan \"Unit Diminati\" di daftar master stok.    \n- Catat \"status_unit_saat_tanya\" (\"READY\", \"PROSES SALON\", \"BELUM SALON\", \"BOOKED\", \"SOLD OUT\", atau \"TIDAK DITEMUKAN\"). \n2. Contextual Alternative Unit Matching:    \n- Jika unit yang diminati berstatus \"SOLD OUT\", \"BOOKED\", atau \"TIDAK DITEMUKAN\", pindai seluruh unit lain yang berstatus \"READY\" dengan segmen bodi yang sama/mirip dan rentang harga yang paling mendekati.    \n- Pilih 1 hingga 2 unit alternatif terbaik dan tuliskan di kolom \"rekomendasi_alternatif\" (Contoh: \"Honda BR-V 1.5 Prestige 2022 (AD 1984 ZX) - Kredit Rp 256 Jt & Hyundai Stargazer 1.5 Prime 2023 (AD 4418 VN) - Kredit Rp 252 Jt\").    \n- Jika unit diminati berstatus \"READY\", isi \"rekomendasi_alternatif\" dengan \"Tidak perlu (unit tersedia)\". \n3. Estimasi Simulasi Kredit Awal (Angka Bulat Rupiah):    \n- Jika \"Skema Bayar\" adalah \"Cash\", isi \"estimasi_cicilan_bulanan\" dengan 0.    \n- Jika \"Skema Bayar\" adalah \"Kredit\": gunakan \"harga_kredit\" dari unit diminati (jika READY) atau unit alternatif utama (jika SOLD OUT). Jika DP pembeli = 0 atau terlalu kecil (< 15% harga kredit), asumsikan DP minimal 20% dari harga_kredit. Hitung estimasi cicilan bulanan dengan rumus estimasi pasar mobil bekas:      \nPokok Hutang = harga_kredit - DP_dipakai      \nTotal Bunga Estimasi = Pokok Hutang * 0.085 * (tenor_bulan / 12)      \nestimasi_cicilan_bulanan = Math.round((Pokok Hutang + Total Bunga Estimasi) / tenor_bulan) \n4. Autonomous Lead Scoring (\"HOT\", \"WARM\", atau \"COLD\"):   \n - \"HOT\": Unit berstatus \"READY\" DAN pembeli menunjukkan keseriusan transaksi (memilih skema Kredit dengan DP >= 15% harga unit atau siap Cash).    \n- \"WARM\": Pembeli meminta simulasi kredit awal pada unit \"READY\" (DP belum diisi/minim), ATAU unit incaran berstatus \"SOLD OUT\"/\"PROSES SALON\" sehingga perlu follow-up unit alternatif.    \n- \"COLD\": Pertanyaan umum tanpa indikasi unit atau anggaran yang jelas. \n5. Penyusunan B2B Deal Brief (\"ringkasan_b2b\"):    \n- Jika lead_score = \"HOT\", buat 1 paragraf ringkas siap forward ke WhatsApp Owner untuk negosiasi B2B ke bank/leasing (memuat Nama Pembeli, Unit & Nopol, Harga Kredit, DP, Tenor, dan Estimasi Cicilan).    \n- Jika bukan \"HOT\", isi dengan \"-\". \n6. Pesan Balasan Pembeli (\"pesan_balasan_pembeli\"):    \n- Tulis balasan email yang ramah, sopan, informatif, dan persuasif dalam Bahasa Indonesia atas nama Tim Sales RH Autocars Solo. Sertakan rincian harga/simulasi awal (beri catatan bahwa angka angsuran adalah estimasi awal sebelum perhitungan final leasing/bank) dan tawarkan jadwal cek unit di showroom Solo.  \n\nFORMAT OUTPUT: \nBalas HANYA dengan objek JSON murni tanpa teks pembuka/penutup dan tanpa blok markdown ```json: \n{   \n\"status_unit_saat_tanya\": \"SOLD OUT\",   \n\"unit_cocok_ditemukan\": \"Hyundai Creta 1.5 Trend (2022)\",   \n\"rekomendasi_alternatif\": \"Honda BR-V 1.5 Prestige 2022 (AD 1984 ZX) & Hyundai Stargazer 1.5 Prime 2023 (AD 4418 VN)\",   \n\"dp_terpakai\": 60000000,   \n\"estimasi_cicilan_bulanan\": 5370000,   \n\"lead_score\": \"WARM\",   \n\"ringkasan_b2b\": \"-\",   \n\"pesan_balasan_pembeli\": \"Halo Kak...\" \n}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        16,
+        384
+      ],
+      "id": "49bc9ddd-c52f-4aa6-b8bb-c5b3872a4416",
+      "name": "AI - Sales & Credit Advisor"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        16,
+        576
+      ],
+      "id": "5954540c-dc3a-4588-af2d-00fb4385e7fb",
+      "name": "Google Gemini Chat Model1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawOutput = $input.first().json.text || $input.first().json.response || \"\";\nconst cleaned = rawOutput.replace(/```json/gi, \"\").replace(/```/g, \"\").trim();\nconst parsed = JSON.parse(cleaned);\n\nreturn [{ json: parsed }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        384
+      ],
+      "id": "1c01c4f7-9e71-4533-aead-6d1313364b18",
+      "name": "Code - Parse JSON AI (Jalur B)"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "RH_Autocars_Master_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 630504189,
+          "mode": "list",
+          "cachedResultName": "log_crm_prospek",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=630504189"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.format('yyyy-MM-dd HH:mm:ss') }}",
+            "nama_prospek": "={{ $('Trigger - Form Minat & Kredit').item.json.nama_prospek }}",
+            "kontak_email": "={{ $('Trigger - Form Minat & Kredit').item.json.kontak_email }}",
+            "unit_diminati": "={{ $('Trigger - Form Minat & Kredit').item.json.unit_diminati }}",
+            "skema_bayar": "={{ $('Trigger - Form Minat & Kredit').item.json.skema_bayar }}",
+            "estimasi_dp": "={{ $json.dp_terpakai }}",
+            "tenor_bulan": "={{ $('Trigger - Form Minat & Kredit').item.json.tenor_bulan || 0 }}",
+            "status_unit_saat_tanya": "={{ $json.status_unit_saat_tanya }}",
+            "rekomendasi_alternatif": "={{ $json.rekomendasi_alternatif }}",
+            "estimasi_cicilan_bulanan": "={{ $json.estimasi_cicilan_bulanan }}",
+            "lead_score": "={{ $json.lead_score }}",
+            "ringkasan_b2b": "={{ $json.ringkasan_b2b }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nama_prospek",
+              "displayName": "nama_prospek",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "kontak_email",
+              "displayName": "kontak_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "unit_diminati",
+              "displayName": "unit_diminati",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "skema_bayar",
+              "displayName": "skema_bayar",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estimasi_dp",
+              "displayName": "estimasi_dp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tenor_bulan",
+              "displayName": "tenor_bulan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status_unit_saat_tanya",
+              "displayName": "status_unit_saat_tanya",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rekomendasi_alternatif",
+              "displayName": "rekomendasi_alternatif",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estimasi_cicilan_bulanan",
+              "displayName": "estimasi_cicilan_bulanan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lead_score",
+              "displayName": "lead_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ringkasan_b2b",
+              "displayName": "ringkasan_b2b",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        608,
+        384
+      ],
+      "id": "bced28cd-2ed5-4633-a66b-5b106fec3723",
+      "name": "Sheets - Simpan Log CRM Prospek"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Trigger - Form Minat & Kredit').item.json.kontak_email }}",
+        "subject": "=Info Stok & Simulasi Kredit {{ $('Trigger - Form Minat & Kredit').item.json.unit_diminati }} - RH Autocars Solo",
+        "message": "=<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5dcc5; border-top: 6px solid #c59b27; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.06);\">\n  <div style=\"padding: 24px 28px; background-color: #ffffff; border-bottom: 1px solid #f1ead8; text-align: center;\">\n    <div style=\"display: inline-block; padding: 4px 12px; background-color: #fdf8e8; border: 1px solid #dfc478; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #9a7414;\">RH AUTOCARS SOLO</div>\n    <h2 style=\"margin: 10px 0 4px 0; font-size: 20px; color: #111827;\">Informasi Unit &amp; Estimasi Simulasi</h2>\n    <p style=\"margin: 0; font-size: 13px; color: #6b7280;\">Showroom Kendaraan Bekas Berkualitas &bull; Solo</p>\n  </div>\n\n  <div style=\"padding: 26px 28px; color: #1f2937; font-size: 14px; line-height: 1.7;\">\n    <div>\n      {{ ($('Code - Parse JSON AI (Jalur B)').item.json.pesan_balasan_pembeli || '').replace(/\\n/g, '<br>') }}\n    </div>\n\n    <div style=\"background-color: #fdf8e8; border: 1px solid #ecd9a3; border-radius: 8px; padding: 16px 18px; margin-top: 22px;\">\n      <div style=\"font-size: 12px; font-weight: 700; color: #9a7414; text-transform: uppercase; letter-spacing: 0.8px; border-bottom: 1px solid #ecd9a3; padding-bottom: 8px; margin-bottom: 10px;\">\n        Ringkasan Permintaan Anda\n      </div>\n      <table style=\"width: 100%; border-collapse: collapse; font-size: 13px;\">\n        <tr>\n          <td style=\"padding: 5px 0; color: #6b7280; width: 155px;\">Unit Diminati</td>\n          <td style=\"padding: 5px 0; font-weight: 700; color: #111827;\">{{ $('Trigger - Form Minat & Kredit').item.json.unit_diminati }}</td>\n        </tr>\n        <tr>\n          <td style=\"padding: 5px 0; color: #6b7280;\">Status Ketersediaan</td>\n          <td style=\"padding: 5px 0; font-weight: 700; color: #b4861c;\">{{ $('Code - Parse JSON AI (Jalur B)').item.json.status_unit_saat_tanya }}</td>\n        </tr>\n        <tr>\n          <td style=\"padding: 5px 0; color: #6b7280;\">Rekomendasi Alternatif</td>\n          <td style=\"padding: 5px 0; color: #111827;\">{{ $('Code - Parse JSON AI (Jalur B)').item.json.rekomendasi_alternatif }}</td>\n        </tr>\n        <tr>\n          <td style=\"padding: 5px 0; color: #6b7280;\">Rencana DP / Tenor</td>\n          <td style=\"padding: 5px 0; color: #111827;\">Rp {{ Number($('Code - Parse JSON AI (Jalur B)').item.json.dp_terpakai || 0).toLocaleString('id-ID') }} ({{ $('Trigger - Form Minat & Kredit').item.json.tenor_bulan || 36 }} Bulan)</td>\n        </tr>\n        <tr>\n          <td style=\"padding: 5px 0; color: #6b7280;\">Estimasi Cicilan / Bln</td>\n          <td style=\"padding: 5px 0; font-weight: 700; font-size: 14px; color: #111827;\">\n            {{ Number($('Code - Parse JSON AI (Jalur B)').item.json.estimasi_cicilan_bulanan || 0) > 0 ? 'Rp ' + Number($('Code - Parse JSON AI (Jalur B)').item.json.estimasi_cicilan_bulanan).toLocaleString('id-ID') + ' / bulan*' : 'Skema Pembayaran Cash' }}\n          </td>\n        </tr>\n      </table>\n      <div style=\"font-size: 11px; color: #78716c; margin-top: 10px;\">\n        *Angka angsuran merupakan estimasi awal dan dapat disesuaikan saat perhitungan final bersama mitra leasing/bank kami.\n      </div>\n    </div>\n  </div>\n\n  <div style=\"background-color: #faf7ef; padding: 16px 28px; border-top: 1px solid #f1ead8; font-size: 12px; color: #856d34; text-align: center;\">\n    Terima kasih telah menghubungi <strong>RH Autocars Solo</strong><br>\n    <span style=\"color: #9ca3af;\">Layanan Informasi Otomatis &bull; Fast Response</span>\n  </div>\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        832,
+        384
+      ],
+      "id": "fabf8286-322f-413f-9776-b3b087411ea9",
+      "name": "Gmail - Respon Instan Pembeli",
+      "webhookId": "c58d5b83-3ef0-414a-955c-98c4615be2f9"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "10c1f122-7eff-4537-b1ec-d505263d3891",
+              "leftValue": "={{ $('Code - Parse JSON AI (Jalur B)').item.json.lead_score }}",
+              "rightValue": "HOT",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1056,
+        384
+      ],
+      "id": "cfd12039-9b49-4b6d-9740-60e720609ca5",
+      "name": "IF - Skor Prospek HOT?"
+    },
+    {
+      "parameters": {
+        "sendTo": "owner-demo@example.com",
+        "subject": "=[PROSPEK HOT - SIAP B2B BANK] {{ $('Trigger - Form Minat & Kredit').item.json.nama_prospek }} - {{ $('Trigger - Form Minat & Kredit').item.json.unit_diminati }}",
+        "message": "=<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5dcc5; border-top: 6px solid #c59b27; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.06);\">\n  <div style=\"padding: 22px 26px; background-color: #ffffff; border-bottom: 1px solid #f1ead8;\">\n    <span style=\"background-color: #c59b27; color: #ffffff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.8px;\">VIP HOT LEAD &bull; SIAP B2B BANK</span>\n    <h2 style=\"margin: 10px 0 2px 0; font-size: 19px; color: #111827;\">Eskalasi Prospek Prioritas Tinggi</h2>\n    <p style=\"margin: 0; font-size: 12.5px; color: #856d34;\">RH Autocars Solo &bull; Autonomous Deal Brief</p>\n  </div>\n\n  <div style=\"padding: 24px 26px; color: #1f2937; font-size: 14px; line-height: 1.6;\">\n    <p style=\"margin-top: 0;\">Halo <strong>Owner RH Autocars</strong>, sistem mendeteksi calon pembeli kategori <strong>HOT</strong> yang siap diteruskan ke pihak bank/leasing rekanan:</p>\n\n    <div style=\"background-color: #fdf8e8; border: 1px solid #ecd9a3; border-left: 4px solid #c59b27; padding: 15px 17px; border-radius: 6px; margin: 16px 0;\">\n      <div style=\"font-size: 11px; font-weight: 700; color: #9a7414; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px;\">Ringkasan Siap Forward ke Leasing / Bank:</div>\n      <div style=\"font-size: 13.5px; color: #111827; font-weight: 500;\">\n        {{ $('Code - Parse JSON AI (Jalur B)').item.json.ringkasan_b2b }}\n      </div>\n    </div>\n\n    <table style=\"width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 12px;\">\n      <tr style=\"border-bottom: 1px solid #f3f4f6;\">\n        <td style=\"padding: 8px 0; color: #6b7280; width: 150px;\">Nama Prospek</td>\n        <td style=\"padding: 8px 0; font-weight: 700; color: #111827;\">{{ $('Trigger - Form Minat & Kredit').item.json.nama_prospek }}</td>\n      </tr>\n      <tr style=\"border-bottom: 1px solid #f3f4f6;\">\n        <td style=\"padding: 8px 0; color: #6b7280;\">Kontak Email</td>\n        <td style=\"padding: 8px 0; color: #111827;\">{{ $('Trigger - Form Minat & Kredit').item.json.kontak_email }}</td>\n      </tr>\n      <tr style=\"border-bottom: 1px solid #f3f4f6;\">\n        <td style=\"padding: 8px 0; color: #6b7280;\">Unit &amp; Skema</td>\n        <td style=\"padding: 8px 0; font-weight: 600; color: #b4861c;\">{{ $('Trigger - Form Minat & Kredit').item.json.unit_diminati }} ({{ $('Trigger - Form Minat & Kredit').item.json.skema_bayar }})</td>\n      </tr>\n      <tr>\n        <td style=\"padding: 8px 0; color: #6b7280;\">Status Balasan AI</td>\n        <td style=\"padding: 8px 0; color: #15803d; font-weight: 700;\">Simulasi awal sudah dikirim ke pembeli</td>\n      </tr>\n    </table>\n  </div>\n\n  <div style=\"background-color: #faf7ef; padding: 14px 26px; border-top: 1px solid #f1ead8; font-size: 12px; color: #856d34; text-align: center;\">\n    <strong>RH Autocars Solo</strong> &bull; Human-in-the-Loop B2B Escalation\n  </div>\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        288
+      ],
+      "id": "e53d0a48-cc9e-458f-aace-575ecf96eec4",
+      "name": "Gmail - Alert Prospek HOT ke Owner",
+      "webhookId": "da01ae91-b4d2-4101-b85e-95544f7b8575"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Trigger - Laporan Salon & Penjualan": {
+      "main": [
+        [
+          {
+            "node": "Sheets - Baca Master Stok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets - Baca Master Stok": {
+      "main": [
+        [
+          {
+            "node": "Gabung Data Stok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gabung Data Stok": {
+      "main": [
+        [
+          {
+            "node": "AI - Inventory & Salon Parser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI - Inventory & Salon Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI - Inventory & Salon Parser": {
+      "main": [
+        [
+          {
+            "node": "Code - Parse JSON AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Parse JSON AI": {
+      "main": [
+        [
+          {
+            "node": "IF - Validasi Unit & Harga",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Validasi Unit & Harga": {
+      "main": [
+        [
+          {
+            "node": "Sheets - Update Master Stok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail - Alert Validasi Gagal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets - Update Master Stok": {
+      "main": [
+        [
+          {
+            "node": "IF - Perlu Notif Marketing?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Perlu Notif Marketing?": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Notif Tim Marketing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger - Form Minat & Kredit": {
+      "main": [
+        [
+          {
+            "node": "Sheets - Baca Stok (Jalur B)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets - Baca Stok (Jalur B)": {
+      "main": [
+        [
+          {
+            "node": "Gabung Data Stok (Jalur B)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gabung Data Stok (Jalur B)": {
+      "main": [
+        [
+          {
+            "node": "AI - Sales & Credit Advisor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI - Sales & Credit Advisor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI - Sales & Credit Advisor": {
+      "main": [
+        [
+          {
+            "node": "Code - Parse JSON AI (Jalur B)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Parse JSON AI (Jalur B)": {
+      "main": [
+        [
+          {
+            "node": "Sheets - Simpan Log CRM Prospek",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets - Simpan Log CRM Prospek": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Respon Instan Pembeli",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Respon Instan Pembeli": {
+      "main": [
+        [
+          {
+            "node": "IF - Skor Prospek HOT?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Skor Prospek HOT?": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Alert Prospek HOT ke Owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f34afc68-cfb1-45f0-89ff-0d6ba42c14a6",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "f77b78f1e2bf78e60753401dd480b3740c0195d8a8895293ecf450560eca040a"
+  },
+  "nodeGroups": [],
+  "id": "EXpon1ZvMaOyn3Ri",
+  "tags": []
+}

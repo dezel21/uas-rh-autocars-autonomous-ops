@@ -1,0 +1,6 @@
+nopol,merk_tipe,tahun,warna,transmisi,status_salon,status_unit,status_iklan,harga_cash,harga_kredit,harga_terbentuk,tanggal_masuk,catatan
+AD 1234 XX,Toyota Avanza 1.5 G,2022,Hitam Metalik,Automatic,SELESAI,READY,TAYANG,215000000,205000000,,2026-11-10,Unit siap jual dan sudah lolos inspeksi salon
+AD 5678 YY,Honda Brio Satya 1.2 E,2021,Putih,Manual,PROSES,PROSES SALON,BELUM TAYANG,148000000,140000000,,2026-11-28,Poles bodi dan pembersihan interior
+AD 9012 ZZ,Mitsubishi Xpander Ultimate,2023,Silver Metalik,Automatic,SELESAI,READY,TAYANG,268000000,255000000,,2026-11-15,Surat lengkap pajak hidup
+AD 3456 AA,Suzuki Ertiga GX,2020,Abu-Abu,Automatic,SELESAI,SOLD OUT,TAKE DOWN,179000000,170000000,176000000,2026-10-20,Terjual cash dan iklan sudah diturunkan
+AD 7890 BB,Daihatsu Terios R Deluxe,2022,Putih Mutiara,Manual,BELUM,BELUM SALON,BELUM TAYANG,210000000,198000000,,2026-12-05,Baru masuk showroom menunggu antrean salon

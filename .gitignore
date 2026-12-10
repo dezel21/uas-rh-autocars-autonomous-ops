@@ -1,0 +1,23 @@
+# Raw Partner Data & Spreadsheets
+*.xlsx
+*.xls
+
+# Environment & Secrets
+.env
+.env.*
+credentials/
+secrets/
+*.credentials.json
+*client_secret*.json
+service-account*.json
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# Dependencies & Runtime
+node_modules/
+__pycache__/
